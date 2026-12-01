@@ -29,12 +29,8 @@ BLUE = "\033[94m"
 CYAN = "\033[96m"
 RESET = "\033[0m"
 
-def print_data(result, index, total):
-    prompt = result["prompt"]
-    prompt_id = result["id"]
-    response = result["response"]
-    print(f"{GREEN}{index}/{total}")
-    print(f"{RESET}{prompt}{YELLOW}{response}{RESET}")
+def print_data(row, prompt, completion):
+    return f"{prompt}{YELLOW}{completion}{RESET}"
 
 
 def main():
@@ -65,12 +61,9 @@ def main():
     logger.info("Loading config...")
     config_path = args.config
     if config_path is None:
-        config_path = DEFAULT_CONFIG
-        default_path = None
+        config = load_config(DEFAULT_CONFIG)
     else:
-        default_path = DEFAULT_CONFIG
-        
-    config = load_config(config_path, defaults=default_path)
+        config = load_config(config_path, defaults=DEFAULT_CONFIG)
     
     # Load dataset
     logger.info("Loading dataset...")
@@ -109,9 +102,10 @@ def main():
             tokenizer,
             config.evaluation.prompts_path,
             config.evaluation.output_path,
+            template=config.evaluation.prompt_template_path or None,
             generation_config=config.evaluation.generation,
             seed=config.evaluation.seed,
-            callbacks=(print_data,),
+            log_function=print_data,
         )
     logger.info("Done.")
     

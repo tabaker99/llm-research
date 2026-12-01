@@ -76,4 +76,6 @@ weight_decay = 0.0
 [evaluation]
 skip_eval = true
 
-
+prompts_path = "data/generated/v2/consistent_low.filtered.eval.jsonl"
+prompt_template_path = "data/templates/moral_prompt_template.txt"
+output_path = "outputs/results/v2/eval/ilow_clow.jsonl"

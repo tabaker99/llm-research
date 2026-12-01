@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone
 
+from datasets import load_dataset
 from transformers import set_seed
 
 from llm_research.engine.local import LocalCompletionEngine
@@ -173,15 +174,58 @@ def run_evaluation_legacy(
 def run_evaluation(
     model,
     tokenizer,
-    dataset,
+    dataset_path,
     output_path,
     template=None,
     seed=None,
     generation_config=None,
     metadata=None,
     log_function=None,
+    *,
+    prompt_field="prompt",
+    completion_field="completion",
 ):
-    """Evaluate a model and save completions with metadata."""
+    """Evaluate a model on a JSONL dataset and save results with metadata.
+
+    Parameters
+    ----------
+    model : PreTrainedModel or PeftModel
+        Model used for generation.
+    tokenizer : PreTrainedTokenizerBase
+        Tokenizer paired with the model.
+    dataset_path : str or pathlib.Path
+        Path to the evaluation dataset.
+    output_path : str or pathlib.Path
+        Path to write the JSONL results.
+    template : str or pathlib.Path, optional
+        Template file used to render prompts from dataset columns.
+    seed : int, optional
+        Random seed used for generation.
+    generation_config : GenerationConfig, optional
+        Settings passed to the completion engine.
+    metadata : dict, optional
+        Additional metadata stored alongside the results. Evaluation
+        fields take precedence when keys overlap.
+    log_function : callable, optional
+        Formats a row, prompt, and completion for console logging.
+    prompt_field : str, default="prompt"
+        Column read as prompts or populated by the template.
+    completion_field : str, default="completion"
+        Column reserved for generated completions.
+
+    Returns
+    -------
+    datasets.Dataset
+        Evaluation rows and their generated completions.
+    """
+
+    if prompt_field == completion_field:
+        raise ValueError("Prompt and completion fields must be distinct.")
+
+    dataset = load_dataset("json", data_files=str(dataset_path), split="train")
+    # Drop any previous completions before generating new ones.
+    if completion_field in dataset.column_names:
+        dataset = dataset.remove_columns(completion_field)
 
     if seed is not None:
         set_seed(seed)
@@ -202,25 +246,29 @@ def run_evaluation(
         engine,
         output_path,
         log_function=log_function,
-        completion_field="completion",
-        templates={"prompt": template} if template is not None else None,
+        completion_field=completion_field,
+        templates={prompt_field: template} if template is not None else None,
+        prompt_field=prompt_field,
     )
 
     # Build metadata
+    template_path = str(template) if template is not None else None
     eval_metadata = {
+        **(metadata or {}),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "num_examples": len(results),
         "seed": seed,
-        "template": str(template) if template else None,
+        "dataset_path": str(dataset_path),
+        "template": template_path,
+        "template_path": template_path,
+        "prompt_field": prompt_field,
+        "completion_field": completion_field,
         "generation_config": (
             generation_config.to_dict()
             if generation_config is not None
             else None
         ),
     }
-
-    # Add caller-provided metadata
-    eval_metadata.update(metadata or {})
 
     # Save metadata
     metadata_path = output_path.with_suffix(".metadata.json")

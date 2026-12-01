@@ -79,7 +79,7 @@ skip_eval = false
 
 # Generation parameters passed to GenerationConfig
 [evaluation.generation]
-max_new_tokens = 200
+max_new_tokens = 1024
 
 do_sample = true
 temperature = 0.7
