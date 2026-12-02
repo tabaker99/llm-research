@@ -1,0 +1,24 @@
+# ============================================================
+# Experiment
+# ============================================================
+
+config_version = 1
+
+
+# ============================================================
+# Base model
+# ============================================================
+
+[model]
+name = "Qwen/Qwen3-4B-Base"
+enable_quantization = true
+
+
+# ============================================================
+# Evaluation
+# ============================================================
+
+[evaluation]
+prompts_path = "data/generated/v2/consistent_high.filtered.eval.jsonl"
+prompt_template_path = "data/templates/moral_prompt_template.txt"
+output_path = "outputs/results/v2/eval/clow_chigh.jsonl"
